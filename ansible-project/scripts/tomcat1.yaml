@@ -1,0 +1,73 @@
+---
+- name: installing tomcat and java
+  hosts: all
+  become: yes
+
+  tasks:
+    - name: install java-25-amazon-corretto and wget
+      yum:
+        name:
+          - java-25-amazon-corretto-devel
+          - wget
+        state: present
+
+    - name: downloading tomcat
+      get_url:
+        url: "https://archive.apache.org/dist/tomcat/tomcat-11/v11.0.15/bin/apache-tomcat-11.0.15.tar.gz"
+        dest: /root/apache-tomcat-11.0.15.tar.gz
+
+    - name: untar the apache file
+      command: tar -zxvf apache-tomcat-11.0.15.tar.gz
+      args:
+        chdir: /root
+        creates: /root/apache-tomcat-11.0.15
+
+    - name: rename the tomcat directory
+      command: mv /root/apache-tomcat-11.0.15 /root/tomcat
+      args:
+        creates: /root/tomcat
+
+    - name: setting the role in tomcat-users.xml file
+      template:
+        src: tomcat-users.xml
+        dest: /root/tomcat/conf/tomcat-users.xml
+
+    - name: update context.xml for manager app
+      template:
+        src: context.xml
+        dest: /root/tomcat/webapps/manager/META-INF/context.xml
+
+    - name: update context.xml for host-manager app
+      template:
+        src: context.xml
+        dest: /root/tomcat/webapps/host-manager/META-INF/context.xml
+
+    - name: make scripts executable
+      file:
+        path: /root/tomcat/bin/startup.sh
+        mode: "0755"
+
+    - name: create systemd unit file (The Daemon)
+      copy:
+        dest: /etc/systemd/system/tomcat.service
+        content: |
+          [Unit]
+          Description=Apache Tomcat Web Application Container
+          After=network.target
+
+          [Service]
+          Type=forking
+          Environment=JAVA_HOME=/usr/lib/jvm/java-25-amazon-corretto
+          ExecStart=/root/tomcat/bin/startup.sh
+          ExecStop=/root/tomcat/bin/shutdown.sh
+          User=root
+
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: reload systemd and start tomcat
+      systemd:
+        name: tomcat
+        state: started
+        enabled: yes
+        daemon_reload: yes

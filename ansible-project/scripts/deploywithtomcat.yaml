@@ -1,0 +1,9 @@
+---
+- name: deploy war to tomcat
+  hosts: all
+  become: yes
+  tasks:
+    - name: Copying war files to tomcat
+      copy:
+        src: /var/lib/jenkins/workspace/ansibleproject/target/myapp.war
+        dest: /root/tomcat/webapps/
